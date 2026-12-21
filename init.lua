@@ -135,17 +135,87 @@ vim.pack.add({
   'https://github.com/nvim-mini/mini.ai',
   { src = 'https://github.com/nvim-treesitter/nvim-treesitter-textobjects', version = 'main' },
   { src = 'https://github.com/rose-pine/neovim', name = 'rose-pine' },
+  'https://github.com/nvim-mini/mini.hues',
+  'https://github.com/rebelot/kanagawa.nvim',
   'https://github.com/folke/flash.nvim',
   'https://github.com/nvim-mini/mini.icons',
   'https://github.com/folke/zen-mode.nvim',
   'https://github.com/folke/snacks.nvim',
+  'https://github.com/folke/todo-comments.nvim',
+  'https://github.com/MagicDuck/grug-far.nvim',
+  { src = 'https://github.com/ej-shafran/compile-mode.nvim', version = vim.version.range('5') },
+  { src = 'https://github.com/m00qek/baleia.nvim', version = 'v1.3.0' },
 })
+
+-- Highlight TODO, FIXME, BUG, FIX, NOTE, DEBUG, WARN, HACK, PERF in comments like Emacs
+-- hl-todo: only the keyword's text is coloured (rose-pine love, foam, gold, iris), no
+-- colon needed; a sign marks the line in the gutter.
+-- Sign icons are the plugin's Nerd Font defaults, written as UTF-8 byte escapes.
+local todo_icon = {
+  check = '\239\128\140 ', -- U+F00C
+  bug = '\239\134\136 ', -- U+F188
+  note = '\238\169\180 ', -- U+EA74
+  warn = '\239\129\177 ', -- U+F071
+  flame = '\239\146\144 ', -- U+F490
+  perf = '\239\144\186 ', -- U+F43A
+}
+require('todo-comments').setup({
+  merge_keywords = false,
+  keywords = {
+    TODO = { icon = todo_icon.check, color = '#eb6f92' },
+    FIXME = { icon = todo_icon.bug, color = '#eb6f92' },
+    BUG = { icon = todo_icon.bug, color = '#eb6f92' },
+    FIX = { icon = todo_icon.bug, color = '#eb6f92' },
+    NOTE = { icon = todo_icon.note, color = '#9ccfd8' },
+    DEBUG = { icon = todo_icon.bug, color = '#f6c177' },
+    WARN = { icon = todo_icon.warn, color = '#f6c177' },
+    HACK = { icon = todo_icon.flame, color = '#f6c177' },
+    PERF = { icon = todo_icon.perf, color = '#c4a7e7' },
+  },
+  highlight = {
+    keyword = 'fg',
+    after = '',
+    pattern = [[.*<(KEYWORDS)>]],
+  },
+  search = { pattern = [[\b(KEYWORDS)\b]] },
+})
+vim.keymap.set('n', ']t', function() require('todo-comments').jump_next() end, { desc = 'Next TODO' })
+vim.keymap.set('n', '[t', function() require('todo-comments').jump_prev() end, { desc = 'Previous TODO' })
 
 -- Icons for fzf-lua, oil, which-key; the devicons shim covers diffview.
 require('mini.icons').setup({})
 MiniIcons.mock_nvim_web_devicons()
 
+-- Themes: graphite-hues (colors/graphite-hues.lua, matches Herdr), rose-pine-main,
+-- rose-pine-moon, kanagawa-wave, kanagawa-dragon. Switch with <leader>ht or
+-- `:colorscheme <name>`; the change lasts until Neovim restarts.
 vim.cmd.colorscheme('rose-pine')
+
+-- The few colors the custom highlights below need, from whichever scheme is active,
+-- under rose-pine's names.
+local function palette()
+  if (vim.g.colors_name or ''):find('^rose%-pine') then
+    -- The palette module picks its variant (main/moon/dawn) when first loaded;
+    -- reload it so a switch to the light variant gets light tints.
+    package.loaded['rose-pine.palette'] = nil
+    return require('rose-pine.palette')
+  end
+  -- Any other scheme: read the colors from its highlight groups.
+  local function get(name, attr)
+    local v = vim.api.nvim_get_hl(0, { name = name, link = false })[attr]
+    return v and ('#%06x'):format(v)
+  end
+  local base = get('Normal', 'bg') or '#000000'
+  return {
+    base = base,
+    surface = get('CursorLine', 'bg') or base,
+    overlay = get('Visual', 'bg') or base,
+    text = get('Normal', 'fg') or '#ffffff',
+    foam = get('Added', 'fg') or get('DiffAdd', 'fg') or get('String', 'fg') or '#00ff00',
+    love = get('Removed', 'fg') or get('DiagnosticError', 'fg') or '#ff0000',
+    iris = get('Title', 'fg') or get('Function', 'fg') or '#0000ff',
+  }
+end
 
 -- Images (Kitty graphics, e.g. Ghostty): opening a .png shows it in the buffer.
 require('snacks').setup({ image = { enabled = true } })
@@ -176,6 +246,16 @@ vim.api.nvim_create_autocmd('User', {
     }
   end,
 })
+-- tree-sitter-roc ships no folds query; roc fmt indents consistently, so fold
+-- by indent instead, starting with every fold open.
+vim.api.nvim_create_autocmd('FileType', {
+  group = config_group,
+  pattern = 'roc',
+  callback = function()
+    vim.opt_local.foldmethod = 'indent'
+    vim.opt_local.foldlevel = 99
+  end,
+})
 if vim.fn.executable('tree-sitter') == 1 then
   require('nvim-treesitter').install(ts_parsers)
 end
@@ -200,14 +280,17 @@ vim.keymap.set('n', '<leader>hv', fzf.nvim_options, { desc = 'Options' })
 vim.keymap.set('n', '<leader>hc', fzf.commands, { desc = 'Commands' })
 vim.keymap.set('n', '<leader>ha', fzf.autocmds, { desc = 'Autocmds' })
 vim.keymap.set('n', '<leader>hl', fzf.highlights, { desc = 'Highlight groups' })
+vim.keymap.set('n', '<leader>ht', fzf.colorschemes, { desc = 'Themes (live preview)' })
 vim.keymap.set('n', '<leader>hm', fzf.manpages, { desc = 'Man pages' })
 vim.keymap.set('n', '<leader>hi', '<cmd>Inspect<cr>', { desc = 'Inspect highlight at cursor' })
 vim.keymap.set('n', '<leader>hM', '<cmd>messages<cr>', { desc = 'Messages' })
 vim.keymap.set('n', '<leader>d', fzf.diagnostics_workspace, { desc = 'Diagnostics' })
 -- Search: <leader>s then a key.
 vim.keymap.set('n', '<leader>sg', fzf.live_grep, { desc = 'Grep project' })
+vim.keymap.set('n', '<leader>sr', '<cmd>GrugFar<cr>', { desc = 'Find and replace in project' })
 vim.keymap.set('n', '<leader>sw', fzf.grep_cword, { desc = 'Grep word under cursor' })
 vim.keymap.set('n', '<leader>sb', fzf.blines, { desc = 'Lines in buffer' })
+vim.keymap.set('n', '<leader>st', '<cmd>TodoFzfLua<cr>', { desc = 'TODOs in project' })
 vim.keymap.set('n', '<leader>ss', fzf.lsp_document_symbols, { desc = 'Symbols in file' })
 vim.keymap.set('n', '<leader>sS', fzf.lsp_live_workspace_symbols, { desc = 'Symbols in project' })
 vim.keymap.set('n', '<leader>r', fzf.resume, { desc = 'Resume last picker' })
@@ -243,10 +326,7 @@ vim.o.formatexpr = 'v:lua.user_formatexpr()'
 -- context, iris hunk headers. Neogit only fills in groups that aren't set, so
 -- define them first and again on every colorscheme load.
 local function magit_diff_colors()
-  -- The palette module picks its variant (main/moon/dawn) when first loaded;
-  -- reload it so a switch to the light variant gets light tints.
-  package.loaded['rose-pine.palette'] = nil
-  local p = require('rose-pine.palette')
+  local p = palette()
   local function mix(a, b, alpha)
     local function ch(hex, i) return tonumber(hex:sub(i, i + 1), 16) end
     return ('#%02x%02x%02x'):format(unpack(vim.tbl_map(function(i)
@@ -263,6 +343,9 @@ local function magit_diff_colors()
     NeogitDiffContextHighlight = { fg = p.text, bg = p.surface },
     NeogitHunkHeader = { fg = p.base, bg = mix(p.iris, p.base, 0.3) },
     NeogitHunkHeaderHighlight = { fg = p.base, bg = p.iris, bold = true },
+    -- Changed words inside a line, a step brighter than the line, not a solid block.
+    NeogitDiffDeleteInline = { fg = p.love, bg = mix(p.love, p.base, 0.3), bold = true },
+    NeogitDiffAddInline = { fg = p.foam, bg = mix(p.foam, p.base, 0.3), bold = true },
     -- Changed lines in Diffview, by side (see the diff_buf_win_enter hook).
     ReviewOldChange = { bg = mix(p.love, p.base, 0.1) },
     ReviewOldText = { fg = p.love, bg = mix(p.love, p.base, 0.25), bold = true },
@@ -277,7 +360,7 @@ vim.api.nvim_create_autocmd('ColorScheme', { group = config_group, callback = ma
 -- Neogit takes "green" from the String highlight, which is gold in rose-pine;
 -- use foam for what's left (word-level highlights, cursor line).
 require('neogit').setup({
-  highlight = { green = require('rose-pine.palette').foam },
+  highlight = { green = palette().foam },
 })
 local gs = require('gitsigns')
 gs.setup({})
@@ -386,6 +469,58 @@ require('zen-mode').setup({
 })
 vim.keymap.set('n', '<leader>z', '<cmd>ZenMode<cr>', { desc = 'Zen mode' })
 
+-- Running things, like Emacs' M-x compile: <leader>cc asks for a command
+-- (cargo test, go test ./..., just run, ...) and shows its output in the
+-- *compilation* buffer; <leader>cr reruns it. ]e/[e jump to the errors it
+-- printed, <CR> on an error line opens it. Colours rendered by baleia.
+vim.g.compile_mode = {
+  default_command = '',
+  recompile_no_fail = true,
+  ansi_color = { kind = 'render', baleia_options = {} },
+  -- Formats the built-in (Emacs) table misses; Go and Python already match.
+  error_regexp_table = {
+    -- rustc/cargo/clippy: "  --> src/main.rs:1:25" under the error line.
+    rust = {
+      regex = '^ *--> \\(.\\{-1,}\\):\\([0-9]\\+\\):\\([0-9]\\+\\)$',
+      filename = 1,
+      row = 2,
+      col = 3,
+    },
+    -- roc (Zig compiler): "── ✗ type mismatch ──── Foo.roc:3:11"; ● is a warning.
+    roc = {
+      regex = '^── \\%(✗\\|\\(●\\)\\) .\\{-} ─\\+ \\(\\S\\+\\):\\([0-9]\\+\\):\\([0-9]\\+\\)$',
+      filename = 2,
+      row = 3,
+      col = 4,
+      type = { 1 },
+    },
+    -- tsc/tsgo without a tty: "src/a.ts(13,23): error TS2322: ..."
+    typescript = {
+      regex = '^\\(.\\+\\)(\\([1-9][0-9]*\\),\\([1-9][0-9]*\\)): error TS[1-9][0-9]*:',
+      filename = 1,
+      row = 2,
+      col = 3,
+    },
+  },
+}
+-- ]e/[e move the *compilation* window's cursor to the error they jump to;
+-- 'cursorline' shows that line even while the cursor is in the code. The
+-- plugin sets the filetype after the window is already open, hence FileType.
+vim.api.nvim_create_autocmd({ 'FileType', 'BufWinEnter' }, {
+  group = config_group,
+  callback = function(ev)
+    if vim.bo[ev.buf].filetype ~= 'compilation' then return end
+    for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
+      vim.wo[win][0].cursorline = true
+    end
+  end,
+})
+-- The commands take split modifiers: open *compilation* full height on the right.
+vim.keymap.set('n', '<leader>cc', '<cmd>botright vertical Compile<cr>', { desc = 'Compile (run a command)' })
+vim.keymap.set('n', '<leader>cr', '<cmd>botright vertical Recompile<cr>', { desc = 'Recompile (rerun)' })
+vim.keymap.set('n', ']e', '<cmd>botright vertical NextError<cr>', { desc = 'Next compile error' })
+vim.keymap.set('n', '[e', '<cmd>botright vertical PrevError<cr>', { desc = 'Previous compile error' })
+
 -- Obsidian: show the current file in the running app, in a new tab. For a
 -- note, the URI's path finds the vault; everything but unreserved chars and /
 -- is encoded (vim.uri_encode leaves & and = alone, which would end the query
@@ -429,6 +564,7 @@ require('which-key').add({
   { '<leader>h', group = 'help' },
   { '<leader>s', group = 'search' },
   { '<leader>o', group = 'obsidian' },
+  { '<leader>c', group = 'compile' },
 })
 
 -- LSP ------------------------------------------------------------------------

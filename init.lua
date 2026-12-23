@@ -186,10 +186,11 @@ vim.keymap.set('n', '[t', function() require('todo-comments').jump_prev() end, {
 require('mini.icons').setup({})
 MiniIcons.mock_nvim_web_devicons()
 
--- Themes: graphite-hues (colors/graphite-hues.lua, matches Herdr), rose-pine-main,
--- rose-pine-moon, kanagawa-wave, kanagawa-dragon. Switch with <leader>ht or
+-- Themes: graphite-hues (colors/graphite-hues.lua, matches Herdr), pi-roam
+-- (colors/pi-roam.lua, matches Pi Roam), rose-pine-main, rose-pine-moon,
+-- kanagawa-wave, kanagawa-dragon. Switch with <leader>ht or
 -- `:colorscheme <name>`; the change lasts until Neovim restarts.
-vim.cmd.colorscheme('rose-pine')
+vim.cmd.colorscheme('pi-roam')
 
 -- The few colors the custom highlights below need, from whichever scheme is active,
 -- under rose-pine's names.

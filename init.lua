@@ -3,8 +3,9 @@ vim.g.mapleader = ' '
 -- Clearing our group keeps :source $MYVIMRC from duplicating callbacks.
 local config_group = vim.api.nvim_create_augroup('user_config', { clear = true })
 
--- Experimental message/cmdline UI (Nvim 0.12)
-require('vim._core.ui2').enable({})
+-- Experimental message/cmdline UI (Nvim 0.12), off: with it every scroll redraws
+-- the whole screen (33 KB instead of 1 KB for one line), which lags over a network.
+-- require('vim._core.ui2').enable({})
 
 vim.o.termguicolors = true
 vim.o.number = true
@@ -21,6 +22,19 @@ vim.o.shiftwidth = 4
 vim.o.ignorecase = true
 vim.o.smartcase = true
 vim.o.completeopt = 'menuone,noinsert,popup,fuzzy'
+
+-- 'unnamedplus' copies to the PC Neovim runs on. The PC in front of you can be another one
+-- (Pi in a browser, SSH): the terminal copies there what it gets as OSC 52.
+vim.api.nvim_create_autocmd('TextYankPost', {
+  group = config_group,
+  callback = function()
+    local yank = vim.v.event
+    if yank.regname ~= '' and yank.regname ~= '+' then return end
+    local lines = vim.list_extend({}, yank.regcontents)
+    if yank.regtype == 'V' then lines[#lines + 1] = '' end
+    require('vim.ui.clipboard.osc52').copy('+')(lines)
+  end,
+})
 
 vim.keymap.set('n', '<Esc>', '<cmd>nohlsearch<cr>', { desc = 'Clear search highlight' })
 
